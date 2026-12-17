@@ -1,6 +1,6 @@
 {
-  "name": "Bloques",
-  "short_name": "Bloques",
+  "name": "Rebound",
+  "short_name": "Rebound",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
