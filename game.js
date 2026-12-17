@@ -65,7 +65,7 @@ function newGame() {
 }
 
 function spawnRow(first) {
-  const row = G.cells[0];
+  const row = G.cells[1];   // fila 0 siempre libre: hueco para que reboten las bolas
   const base = hpBase(G.round);
   let nb = 0;
   for (let c = 0; c < COLS; c++) {

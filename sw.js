@@ -1,5 +1,5 @@
 // Cambia VERSION al actualizar el juego. Estrategia: red primero (siempre lo último), caché si no hay conexión.
-const VERSION = 'bloques-v10';
+const VERSION = 'bloques-v11';
 const FILES = ['./', 'index.html', 'style.css', 'game.js', 'manifest.webmanifest', 'fonts/outfit.woff2', 'icons/icon-180.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(FILES.map(f => fetch(f, { cache: 'reload' }).then(r => c.put(f, r))))));
