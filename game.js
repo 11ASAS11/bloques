@@ -12,7 +12,7 @@ const UPGRADES = [
   { id: 'balls',  name: 'Bolas iniciales', desc: '+1 bola al empezar cada partida', max: 15, cost: l => Math.round(40 * Math.pow(1.5, l)) },
   { id: 'power',  name: 'Daño',            desc: '+1 de daño por golpe',            max: 6,  cost: l => Math.round(90 * Math.pow(2.2, l)) },
   { id: 'speed',  name: 'Velocidad',       desc: 'Bolas un 8% más rápidas',         max: 5,  cost: l => Math.round(30 * Math.pow(1.7, l)) },
-  { id: 'pickup', name: 'Bolas extra',     desc: '+10% de prob. de bola extra por fila', max: 8, cost: l => Math.round(60 * Math.pow(1.6, l)) },
+  { id: 'pickup', name: 'Bolas extra',     desc: '+10% de prob. de una bola más cada ronda', max: 8, cost: l => Math.round(60 * Math.pow(1.6, l)) },
   { id: 'coins',  name: 'Más dinero',      desc: '+15% de dinero al acabar',       max: 10, cost: l => Math.round(50 * Math.pow(1.6, l)) },
   { id: 'rescue', name: 'Rescate',         desc: 'Al perder, borra las 3 filas de abajo (1 uso por nivel)', max: 3, cost: l => Math.round(150 * Math.pow(2.5, l)) },
 ];
@@ -50,7 +50,7 @@ let aim = null;          // {ang} mientras apuntas
 let ff = false;          // acelerar
 let shopFrom = 'menu';
 
-const hpBase = r => 0.52 * r * (1 + r / 100);
+const hpBase = r => 0.7 * r * (1 + r / 100);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const emptyRow = () => new Array(COLS).fill(null);
@@ -72,11 +72,7 @@ function spawnRow(first) {
     if (Math.random() < 0.45) { row[c] = { t: 'b', hp: Math.max(1, Math.round(base * rnd(0.75, 1.5))), a: first ? 1 : 0 }; nb++; }
   }
   if (nb === 0) row[Math.floor(Math.random() * COLS)] = { t: 'b', hp: Math.max(1, Math.round(base)), a: first ? 1 : 0 };
-  const free = []; for (let c = 0; c < COLS; c++) if (!row[c]) free.push(c);
-  if (!free.length) { const c = Math.floor(Math.random() * COLS); row[c] = null; free.push(c); }
-  const place = () => { const i = Math.floor(Math.random() * free.length); row[free[i]] = { t: 'p' }; free.splice(i, 1); };
-  if (free.length) place();                                    // 1 bola extra garantizada
-  if (free.length && Math.random() < 0.1 * lvl('pickup')) place(); // bonus por mejora
+  if (row.every(c => c)) row[Math.floor(Math.random() * COLS)] = null;   // nunca una fila llena
 }
 
 function shiftDown() { G.cells.unshift(emptyRow()); G.cells.pop(); }
@@ -92,7 +88,8 @@ function fire(ang) {
 
 function endTurn() {
   $('ffhint').classList.remove('on');
-  G.round++; G.balls += G.gain; G.gain = 0;
+  G.round++; G.balls += 1 + (Math.random() < 0.5 ? 1 : 0) + (Math.random() < 0.1 * lvl('pickup') ? 1 : 0);   // cada ronda: 1 o 2 bolas
+  G.gain = 0;
   if (G.nextLx != null) G.lx = G.nextLx;
   shiftDown(); spawnRow();
   if (overflowed()) {
