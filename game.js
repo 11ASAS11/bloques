@@ -2,6 +2,7 @@
 // ===== Config =====
 const COLS = 7, ROWS = 12;      // rejilla (unidades de mundo: 1 celda = 1)
 const R = 0.13, PR = 0.2;       // radio bola, radio pickup
+const BELOW = 2.0;                // alto (en celdas) de la zona libre bajo la línea de lanzamiento
 const BASE_SPEED = 13;          // celdas/seg
 const FIRE_GAP = 0.07;          // seg entre bolas
 const SAVE_KEY = 'bloques-save-v1';
@@ -191,8 +192,8 @@ function resize() {
   cv.width = W * dpr; cv.height = H * dpr;
   const hud = $('hud').offsetHeight, safeB = parseFloat(getComputedStyle($('probe')).paddingBottom) || 0;
   const availH = H - hud - safeB - 28;
-  cell = Math.min(W / COLS, availH / (ROWS + 1));   // +1: fila libre bajo la línea de lanzamiento
-  ox = (W - COLS * cell) / 2; oy = hud + Math.max(0, (availH - (ROWS + 1) * cell) / 2);
+  cell = Math.min(W / COLS, availH / (ROWS + BELOW));   // +1: fila libre bajo la línea de lanzamiento
+  ox = (W - COLS * cell) / 2; oy = hud + Math.max(0, (availH - (ROWS + BELOW) * cell) / 2);
 }
 
 function draw() {
@@ -248,13 +249,9 @@ function draw() {
   if (cnt > 0) ctx.fillText(cnt, lx + (left ? -0.26 : 0.26), ROWS - R - 0.02);
   if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash * 0.25})`; ctx.fillRect(-1, -1, COLS + 2, ROWS + 2); }
   ctx.restore();
-  if (state === 'aim' && sling) {
-    ctx.strokeStyle = '#555'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sling.sx, sling.sy); ctx.lineTo(sling.cx, sling.cy); ctx.stroke();
-    ctx.fillStyle = '#444'; ctx.beginPath(); ctx.arc(sling.sx, sling.sy, 6, 0, 7); ctx.fill();
-    ctx.fillStyle = '#c8c8c8'; ctx.beginPath(); ctx.arc(sling.cx, sling.cy, 9, 0, 7); ctx.fill();
-  } else if (state === 'aim' && G.round <= 4) {
+  if (state === 'aim' && !sling && G.round <= 4) {
     ctx.fillStyle = '#555'; ctx.font = '400 14px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('Arrastra hacia abajo y suelta', W / 2, oy + (ROWS + 0.6) * cell);
+    ctx.fillText('Arrastra hacia abajo y suelta', W / 2, oy + (ROWS + 1.1) * cell);
   }
 }
 
