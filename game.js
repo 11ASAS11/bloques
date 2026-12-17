@@ -91,7 +91,7 @@ let ff = false;
 let slide = 0;            // 1 → 0: desplazamiento de la bajada de filas
 let shopFrom = 'menu';
 
-const hpBase = r => 0.7 * r * (1 + r / 100);
+const hpBase = r => 1.0 * r * (1 + r / 60);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const emptyRow = () => new Array(COLS).fill(null);
 
@@ -136,8 +136,8 @@ function fire(ang) {
 function endTurn() {
   if (!SIM) $('ffhint').classList.remove('on');
   G.round++;
-  const two = rand('rg') < 0.5, extra = rand('rg') < 0.1 * lvl('pickup');
-  G.balls += 1 + ((G.isBot && G.botLevel === 'easy') ? 0 : (two ? 1 : 0)) + (extra ? 1 : 0);   // 1 o 2 bolas por ronda
+  G.balls += 1 + (rand('rg') < 0.1 * lvl('pickup') ? 1 : 0);   // 1 bola por ronda (+ mejora)
+  if (!SIM && G.mode === 'match') { botAdvance(); updateRival(); }
   G.gain = 0;
   if (G.nextLx != null) G.lx = G.nextLx;
   shiftDown(); spawnRow();
@@ -161,9 +161,9 @@ function endGame() {
   sfx.over(); $('ffhint').classList.remove('on');
   S.best = Math.max(S.best, G.score);
   if (G.mode === 'match') {
-    G.finished = true; snap();
-    if (G.bot && G.bot.done) resolveMatch();
-    else { state = 'waiting'; $('wScore').textContent = fmtN(G.score); show('waiting'); }
+    G.finished = true;
+    while (G.bot && !G.bot.done) botAdvance();   // el rival termina su partida
+    resolveMatch();
   } else { S.run = null; save(); showResult('practice', 0); }
 }
 
@@ -178,7 +178,6 @@ function resolveMatch(forfeit) {
   else if (res === 'tie') { gain = t.entry; S.cents += gain; }
   else sfx.over();
   S.best = Math.max(S.best, me); S.run = null; save();
-  if (botJob && botJob.seed === G.seed) botJob = null;
   state = 'over'; showResult(res, gain);
 }
 
@@ -243,51 +242,29 @@ function simulate(dt) {
 }
 
 // ===== Bot rival =====
-// Juega el mismo tablero (misma semilla) en segundo plano. Fácil: apunta al azar y gana 1 bola por ronda.
-// Normal: al azar, 1 o 2 bolas como tú. Difícil: prueba 6 tiros y se queda con el mejor.
-let botJob = null;
-function startBot(seed, level) { botJob = { seed, g: makeGame({ mode: 'bot', seed, isBot: true, botLevel: level }) }; }
-function withGame(g, fn) {
-  const pG = G, pS = state, pF = ff, pSim = SIM;
-  G = g; state = 'aim'; SIM = true;
-  try { return fn(); } finally { G = pG; state = pS; ff = pF; SIM = pSim; }
+// El bot avanza una ronda cada vez que tú acabas una. Cada ronda suma una puntuación al azar
+// dentro de un rango (según la vida de los bloques de esa ronda) y "muere" en una ronda al azar.
+const BOT_CFG = {            // k: fracción de la vida de una fila que suma por ronda · death: ronda en que pierde (× BOT_T)
+  easy:   { k: [0.20, 0.50], death: [0.60, 1.00] },
+  normal: { k: [0.35, 0.65], death: [0.90, 1.30] },
+  hard:   { k: [0.50, 0.85], death: [1.20, 1.80] },
+};
+const BOT_T = 15;            // rondas típicas de una partida (calibrado con tiros al azar)
+const rowHp = r => 3.2 * hpBase(r) * 1.125;   // vida media que trae una fila nueva
+function makeBot(level) {
+  const c = BOT_CFG[level] || BOT_CFG.easy, d = c.death;
+  return { level, score: 0, round: 1, done: false, death: Math.max(3, Math.round(BOT_T * (d[0] + rand('rb') * (d[1] - d[0])))) };
 }
-function runTurn(g, ang, dt) {
-  withGame(g, () => { fire(ang); let n = 0; while (state === 'shoot' && n++ < 40000) simulate(dt); if (state === 'over') g.dead = true; });
-}
-function chooseAngle(g) {
-  const lo = 0.3, hi = Math.PI - 0.3;
-  if (g.botLevel !== 'hard') return lo + rndOf(g, 'rb') * (hi - lo);
-  let best = lo, bestV = -1e12;
-  for (let i = 0; i < 6; i++) {
-    const a = lo + rndOf(g, 'rb') * (hi - lo), cl = JSON.parse(JSON.stringify(g));
-    runTurn(cl, a, 1 / 20);
-    let low = 0; for (let r = ROWS; r >= 0; r--) if (cl.cells[r].some(c => c && c.t === 'b')) { low = r; break; }
-    const v = (cl.score - g.score) - (cl.dead ? 1e9 : 0) - low * low * 2;
-    if (v > bestV) { bestV = v; best = a; }
-  }
-  return best;
-}
-function botTick(ms) {
-  if (!botJob) return;
-  const t0 = performance.now(), g = botJob.g;
-  while (performance.now() - t0 < ms) {
-    if (g.dead || g.round > 500) return finishBot();
-    runTurn(g, chooseAngle(g), 1 / 30);
-  }
-}
-function finishBot() {
-  const res = { score: botJob.g.score, done: true }, seed = botJob.seed;
-  botJob = null;
-  if (S.run && S.run.seed === seed) { S.run.bot = res; save(); }
-  if (G && G.mode === 'match' && G.seed === seed) {
-    G.bot = res; updateRival();
-    if (state === 'waiting') resolveMatch();
-  }
+function botAdvance() {
+  const b = G.bot; if (!b || b.done) return;
+  const k = BOT_CFG[b.level] || BOT_CFG.easy;
+  b.score += Math.max(1, Math.round(rowHp(b.round) * (k.k[0] + rand('rb') * (k.k[1] - k.k[0]))));
+  b.round++;
+  if (b.round >= b.death) b.done = true;
 }
 function updateRival() {
-  $('rival').textContent = !G || G.mode !== 'match' ? '' :
-    (G.bot && G.bot.done ? 'Rival ' + fmtN(G.bot.score) : 'Rival jugando…');
+  $('rival').textContent = !G || G.mode !== 'match' || !G.bot ? '' :
+    'Rival ' + fmtN(G.bot.score) + (G.bot.done ? ' · eliminado' : '');
 }
 
 // ===== Render =====
@@ -384,8 +361,6 @@ function frame(now) {
     const step = 1 / 60, n = ff ? 3 : 1;
     while (acc >= step && state === 'shoot') { for (let i = 0; i < n && state === 'shoot'; i++) simulate(step); acc -= step; }
   } else acc = 0;
-  // el bot calcula mientras no hay bolas en vuelo (así no da tirones)
-  if (botJob && state !== 'shoot') botTick(state === 'waiting' ? 30 : 8);
   // victoria anticipada: ya superas la puntuación final del rival
   if (G && G.mode === 'match' && !G.finished && G.bot && G.bot.done && (state === 'aim' || state === 'shoot') && G.score > G.bot.score) resolveMatch();
   draw();
@@ -534,7 +509,7 @@ function startMatch(i) {
   S.cents -= t.entry;
   const seed = newSeed();
   G = makeGame({ mode: 'match', table: i, seed, rivalLevel: S.set.bot });
-  startBot(seed, S.set.bot);
+  G.bot = makeBot(S.set.bot);
   beginPlay();
 }
 function startPractice() { unlockAudio(); G = makeGame({ mode: 'practice', seed: newSeed() }); beginPlay(); }
@@ -548,11 +523,8 @@ $('btnOverMenu').onclick = () => { state = 'menu'; G = null; show('menu'); };
 $('btnContinue').onclick = () => {
   unlockAudio();
   G = JSON.parse(JSON.stringify(S.run)); G.flying = []; G.queue = 0;
-  if (G.mode === 'match' && !(G.bot && G.bot.done) && !(botJob && botJob.seed === G.seed)) startBot(G.seed, G.rivalLevel || 'easy');
-  if (G.finished) {
-    if (G.bot && G.bot.done) return resolveMatch();
-    state = 'waiting'; $('wScore').textContent = fmtN(G.score); return show('waiting');
-  }
+  if (G.mode === 'match' && !G.bot) G.bot = makeBot(G.rivalLevel || 'easy');
+  if (G.finished) { while (!G.bot.done) botAdvance(); return resolveMatch(); }
   $('score').textContent = fmtN(G.score); updateRival(); state = 'aim'; hideAll();
 };
 $('btnShopMenu').onclick = () => { shopFrom = 'menu'; state = 'shop'; show('shop'); };
@@ -588,7 +560,7 @@ $('btnReset').onclick = () => armed($('btnReset'), 'Reiniciar mejoras', () => {
   S.up = {}; S.cents = 0; save(); renderShop(); beep(200, 0.3, 'sawtooth', 0.05);
 });
 $('btnResetAll').onclick = () => armed($('btnResetAll'), 'Reiniciar todo', () => {
-  S.up = {}; S.cents = 0; S.best = 0; S.run = null; botJob = null; save(); beep(200, 0.3, 'sawtooth', 0.05);
+  S.up = {}; S.cents = 0; S.best = 0; S.run = null; save(); beep(200, 0.3, 'sawtooth', 0.05);
 });
 // botón de dos toques: el primero pide confirmar
 function armed(btn, label, fn) {
@@ -600,8 +572,6 @@ function armed(btn, label, fn) {
 // ===== Arranque =====
 window.addEventListener('resize', resize);
 resize(); applyBg(); updateSoundIcon(); show('menu');
-// si quedó una partida con apuesta a medias y sin rival calculado, se calcula en segundo plano
-if (S.run && S.run.mode === 'match' && !(S.run.bot && S.run.bot.done)) startBot(S.run.seed, S.run.rivalLevel || 'easy');
 if (document.fonts) document.fonts.load('400 20px Outfit').then(() => { for (const k in numCache) delete numCache[k]; });
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
