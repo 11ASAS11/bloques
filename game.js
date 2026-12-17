@@ -299,9 +299,10 @@ function draw() {
   ctx.fillStyle = S.set.bg; ctx.fillRect(0, 0, W, H);
   if (!G) return;
   ctx.save(); ctx.translate(ox, oy); ctx.scale(cell, cell);
-  ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1 / cell;
-  ctx.beginPath(); ctx.moveTo(-ox / cell, 0); ctx.lineTo((W - ox) / cell, 0);
-  ctx.moveTo(-ox / cell, ROWS); ctx.lineTo((W - ox) / cell, ROWS); ctx.stroke();
+  // paredes: marco gris alrededor del campo
+  const lw = 2 / cell;
+  ctx.strokeStyle = '#3c3c3c'; ctx.lineWidth = lw;
+  ctx.strokeRect(lw / 2, lw / 2, COLS - lw, ROWS - lw / 2);
   // bloques (bajan deslizándose: easeOut cúbico)
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const off = slide * slide * slide;
