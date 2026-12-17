@@ -48,3 +48,4 @@ button.big.dim { border-color: #333; color: #777; font-weight: 500; font-size: 1
 button.big.dim.arm { border-color: #e04a2a; color: #e04a2a; }
 #score { font-weight: 200; color: #d0d0d0; }
 #menu { background: #000; }
+#ver { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 10px); margin: 0; font-size: 11px; color: #444; }

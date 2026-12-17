@@ -191,8 +191,8 @@ function resize() {
   cv.width = W * dpr; cv.height = H * dpr;
   const hud = $('hud').offsetHeight, safeB = parseFloat(getComputedStyle($('probe')).paddingBottom) || 0;
   const availH = H - hud - safeB - 28;
-  cell = Math.min(W / COLS, availH / ROWS);
-  ox = (W - COLS * cell) / 2; oy = hud + Math.max(0, (availH - ROWS * cell) / 2);
+  cell = Math.min(W / COLS, availH / (ROWS + 1));   // +1: fila libre bajo la línea de lanzamiento
+  ox = (W - COLS * cell) / 2; oy = hud + Math.max(0, (availH - (ROWS + 1) * cell) / 2);
 }
 
 function draw() {
@@ -223,8 +223,9 @@ function draw() {
   // apuntado
   if (state === 'aim' && aim) {
     let x = G.lx, y = ROWS - R, vx = Math.cos(aim.ang), vy = -Math.sin(aim.ang), len = 0;
-    ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.moveTo(x, y);
-    while (len < 3.2) {
+    const maxLen = 0.9 + aim.pull * 1.4;   // más tirón = flecha más larga
+    ctx.strokeStyle = '#9a9a9a'; ctx.lineWidth = 0.07; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y);
+    while (len < maxLen) {
       x += vx * 0.05; y += vy * 0.05; len += 0.05;
       if (x < R || x > COLS - R) vx = -vx;
       if (y < R) vy = -vy;
@@ -253,7 +254,7 @@ function draw() {
     ctx.fillStyle = '#c8c8c8'; ctx.beginPath(); ctx.arc(sling.cx, sling.cy, 9, 0, 7); ctx.fill();
   } else if (state === 'aim' && G.round <= 4) {
     ctx.fillStyle = '#555'; ctx.font = '400 14px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('Arrastra hacia abajo y suelta', W / 2, oy + ROWS * cell + 26);
+    ctx.fillText('Arrastra hacia abajo y suelta', W / 2, oy + (ROWS + 0.6) * cell);
   }
 }
 
@@ -290,7 +291,8 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!dragging || state !== 'aim') return;
   sling.cx = e.clientX; sling.cy = e.clientY;
-  const a = angFrom(sling.sx, sling.sy, sling.cx, sling.cy); aim = a == null ? null : { ang: a };
+  const a = angFrom(sling.sx, sling.sy, sling.cx, sling.cy);
+  aim = a == null ? null : { ang: a, pull: Math.min(4, Math.hypot(sling.cx - sling.sx, sling.cy - sling.sy) / cell) };
 });
 function release() { if (!dragging) return; dragging = false; const a = aim; aim = null; sling = null; if (state === 'aim' && a) fire(a.ang); }
 cv.addEventListener('pointerup', release);
@@ -362,4 +364,8 @@ function armed(btn, label, fn) {
 window.addEventListener('resize', resize);
 resize(); updateSoundIcon(); show('menu');
 requestAnimationFrame(frame);
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded && state === 'menu') { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
