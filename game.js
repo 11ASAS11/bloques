@@ -1,6 +1,6 @@
 'use strict';
 // ===== Config =====
-const COLS = 7, ROWS = 9;       // rejilla (unidades de mundo: 1 celda = 1)
+const COLS = 7, ROWS = 12;      // rejilla (unidades de mundo: 1 celda = 1)
 const R = 0.13, PR = 0.2;       // radio bola, radio pickup
 const BASE_SPEED = 13;          // celdas/seg
 const FIRE_GAP = 0.07;          // seg entre bolas
@@ -49,14 +49,14 @@ let aim = null;          // {ang} mientras apuntas
 let ff = false;          // acelerar
 let shopFrom = 'menu';
 
-const hpBase = r => 0.55 * r * (1 + r / 100);
+const hpBase = r => 0.85 * r * (1 + r / 100);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const emptyRow = () => new Array(COLS).fill(null);
 
 function newGame() {
   G = {
-    round: 1, balls: 1 + lvl('balls'), cells: Array.from({ length: ROWS + 1 }, emptyRow),
+    round: 1, score: 0, balls: 1 + lvl('balls'), cells: Array.from({ length: ROWS + 1 }, emptyRow),
     lx: COLS / 2, nextLx: null, gain: 0, destroyed: 0, rescues: lvl('rescue'),
     queue: 0, fireT: 0, flying: [], turnT: 0, flash: 0,
   };
@@ -102,15 +102,15 @@ function endTurn() {
     }
     if (overflowed()) return gameOver();
   }
-  state = 'aim'; $('score').textContent = G.round - 1;
+  state = 'aim'; $('score').textContent = G.score;
   snap();
 }
 function snap() { S.run = JSON.parse(JSON.stringify(G)); S.run.flying = []; S.run.queue = 0; save(); }
 
 function gameOver() {
   state = 'over'; sfx.over();
-  const score = G.round - 1;
-  const earn = Math.floor((score + G.destroyed * 0.25) * (1 + 0.15 * lvl('coins')));
+  const score = G.score;
+  const earn = Math.floor(score * 0.02 * (1 + 0.15 * lvl('coins')));
   S.coins += earn; S.best = Math.max(S.best, score); S.run = null; save();
   $('oScore').textContent = score; $('oBest').textContent = S.best;
   $('oEarn').textContent = '+' + earn + ' €'; $('oCoins').textContent = S.coins + ' €';
@@ -118,7 +118,9 @@ function gameOver() {
 }
 
 function hit(cell, r, c) {
-  cell.hp -= 1 + lvl('power');
+  const d = Math.min(cell.hp, 1 + lvl('power'));
+  G.score += d; $('score').textContent = G.score;
+  cell.hp -= d;
   if (cell.hp <= 0) { G.cells[r][c] = null; G.destroyed++; sfx.break(); } else sfx.hit();
 }
 
@@ -188,7 +190,7 @@ function resize() {
   W = window.innerWidth; H = window.innerHeight;
   cv.width = W * dpr; cv.height = H * dpr;
   const hud = $('hud').offsetHeight, safeB = parseFloat(getComputedStyle($('probe')).paddingBottom) || 0;
-  const availH = H - hud - safeB - 70;
+  const availH = H - hud - safeB - 28;
   cell = Math.min(W / COLS, availH / ROWS);
   ox = (W - COLS * cell) / 2; oy = hud + Math.max(0, (availH - ROWS * cell) / 2);
 }
@@ -245,6 +247,14 @@ function draw() {
   if (cnt > 0) ctx.fillText(cnt, lx + (left ? -0.26 : 0.26), ROWS - R - 0.02);
   if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash * 0.25})`; ctx.fillRect(-1, -1, COLS + 2, ROWS + 2); }
   ctx.restore();
+  if (state === 'aim' && sling) {
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sling.sx, sling.sy); ctx.lineTo(sling.cx, sling.cy); ctx.stroke();
+    ctx.fillStyle = '#444'; ctx.beginPath(); ctx.arc(sling.sx, sling.sy, 6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c8c8c8'; ctx.beginPath(); ctx.arc(sling.cx, sling.cy, 9, 0, 7); ctx.fill();
+  } else if (state === 'aim' && G.round <= 4) {
+    ctx.fillStyle = '#555'; ctx.font = '400 14px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Arrastra hacia abajo y suelta', W / 2, oy + ROWS * cell + 26);
+  }
 }
 
 // ===== Bucle =====
@@ -262,26 +272,29 @@ function frame(now) {
 }
 
 // ===== Entrada =====
-let dragging = false;
-function pos(e) { const t = e.touches ? e.touches[0] : e; return { x: (t.clientX - ox) / cell, y: (t.clientY - oy) / cell }; }
-function angTo(p) {
-  const dx = p.x - G.lx, dy = (ROWS - R) - p.y;
-  if (dy < 0.3) return null;
-  let a = Math.atan2(dy, dx);
-  const lim = 0.14; // ~8° mínimo respecto al suelo
-  return clamp(a, lim, Math.PI - lim);
+let dragging = false, sling = null;
+function angFrom(sx, sy, cx, cy) {
+  // tirachinas: tiras hacia abajo/atrás y la bola sale en sentido contrario
+  const dx = sx - cx, dy = cy - sy, len = Math.hypot(dx, dy) / cell;
+  if (len < 0.45 || dy <= 0) return null;
+  return clamp(Math.atan2(dy, dx), 0.14, Math.PI - 0.14);
 }
 cv.addEventListener('pointerdown', e => {
   unlockAudio();
   if (state === 'shoot') { ff = true; return; }
   if (state !== 'aim') return;
+  if (e.clientY < oy + ROWS * cell * 0.45) return;      // solo se apunta en la parte de abajo
   dragging = true; cv.setPointerCapture(e.pointerId);
-  const a = angTo(pos(e)); aim = a == null ? null : { ang: a };
+  sling = { sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY }; aim = null;
 });
-cv.addEventListener('pointermove', e => { if (!dragging || state !== 'aim') return; const a = angTo(pos(e)); aim = a == null ? null : { ang: a }; });
-function release() { if (!dragging) return; dragging = false; if (state === 'aim' && aim) { const a = aim.ang; aim = null; fire(a); } aim = null; }
+cv.addEventListener('pointermove', e => {
+  if (!dragging || state !== 'aim') return;
+  sling.cx = e.clientX; sling.cy = e.clientY;
+  const a = angFrom(sling.sx, sling.sy, sling.cx, sling.cy); aim = a == null ? null : { ang: a };
+});
+function release() { if (!dragging) return; dragging = false; const a = aim; aim = null; sling = null; if (state === 'aim' && a) fire(a.ang); }
 cv.addEventListener('pointerup', release);
-cv.addEventListener('pointercancel', () => { dragging = false; aim = null; });
+cv.addEventListener('pointercancel', () => { dragging = false; aim = null; sling = null; });
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
 
@@ -313,7 +326,7 @@ function renderShop() {
 function startNew() { unlockAudio(); newGame(); snap(); $('score').textContent = 0; state = 'aim'; hideAll(); }
 $('btnPlay').onclick = startNew;
 $('btnAgain').onclick = startNew;
-$('btnContinue').onclick = () => { unlockAudio(); G = JSON.parse(JSON.stringify(S.run)); G.flying = []; G.queue = 0; $('score').textContent = G.round - 1; state = 'aim'; hideAll(); };
+$('btnContinue').onclick = () => { unlockAudio(); G = JSON.parse(JSON.stringify(S.run)); G.flying = []; G.queue = 0; G.score = G.score || 0; $('score').textContent = G.score; state = 'aim'; hideAll(); };
 $('btnShopMenu').onclick = () => { shopFrom = 'menu'; state = 'shop'; show('shop'); };
 $('btnShopOver').onclick = () => { shopFrom = 'over'; state = 'shop'; show('shop'); };
 $('btnShopBack').onclick = () => { state = shopFrom === 'over' ? 'over' : 'menu'; show(shopFrom === 'over' ? 'over' : 'menu'); };

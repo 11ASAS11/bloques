@@ -1,5 +1,5 @@
 ﻿// Cambia VERSION al actualizar el juego para que el iPhone descargue lo nuevo.
-const VERSION = 'bloques-v4';
+const VERSION = 'bloques-v5';
 const FILES = ['./', 'index.html', 'style.css', 'game.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
