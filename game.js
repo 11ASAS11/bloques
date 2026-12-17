@@ -1,6 +1,6 @@
 'use strict';
 // ===== Config =====
-const COLS = 7, ROWS = 12;      // rejilla (unidades de mundo: 1 celda = 1)
+const COLS = 7, ROWS = 9;       // rejilla (unidades de mundo: 1 celda = 1)
 const R = 0.13, PR = 0.2;       // radio bola, radio pickup
 const BELOW = 2.0;                // alto (en celdas) de la zona libre bajo la línea de lanzamiento
 const BASE_SPEED = 13;          // celdas/seg
@@ -50,7 +50,7 @@ let aim = null;          // {ang} mientras apuntas
 let ff = false;          // acelerar
 let shopFrom = 'menu';
 
-const hpBase = r => 0.85 * r * (1 + r / 100);
+const hpBase = r => 0.52 * r * (1 + r / 100);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const emptyRow = () => new Array(COLS).fill(null);
@@ -193,7 +193,7 @@ function resize() {
   const hud = $('hud').offsetHeight, safeB = parseFloat(getComputedStyle($('probe')).paddingBottom) || 0;
   const availH = H - hud - safeB - 28;
   cell = Math.min(W / COLS, availH / (ROWS + BELOW));   // +1: fila libre bajo la línea de lanzamiento
-  ox = (W - COLS * cell) / 2; oy = hud + Math.max(0, (availH - (ROWS + BELOW) * cell) / 2);
+  ox = (W - COLS * cell) / 2; oy = hud;   // campo pegado arriba; lo que sobra queda abajo para el dedo
 }
 
 function draw() {
@@ -206,7 +206,7 @@ function draw() {
   ctx.beginPath(); ctx.moveTo(-ox / cell, 0); ctx.lineTo((W - ox) / cell, 0);
   ctx.moveTo(-ox / cell, ROWS); ctx.lineTo((W - ox) / cell, ROWS); ctx.stroke();
   // bloques y pickups
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '300 0.46px -apple-system, system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '300 0.52px -apple-system, system-ui, sans-serif';
   for (let r = 0; r <= ROWS; r++) for (let c = 0; c < COLS; c++) {
     const k = G.cells[r][c]; if (!k) continue;
     if (k.t === 'p') {
@@ -216,8 +216,8 @@ function draw() {
     }
     if (k.a < 1) k.a = Math.min(1, k.a + frameDt * 2.5);
     ctx.globalAlpha = 0.25 + 0.75 * k.a;
-    ctx.strokeStyle = '#e04a2a'; ctx.lineWidth = 0.07;
-    const m = 0.075; ctx.strokeRect(c + m, r + m, 1 - 2 * m, 1 - 2 * m);
+    ctx.strokeStyle = '#e04a2a'; ctx.lineWidth = 0.085;
+    const m = 0.085; ctx.strokeRect(c + m, r + m, 1 - 2 * m, 1 - 2 * m);
     ctx.fillStyle = '#d0d0d0'; ctx.fillText(k.hp, c + .5, r + .53);
     ctx.globalAlpha = 1;
   }
