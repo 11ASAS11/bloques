@@ -181,6 +181,20 @@ function simulate(dt) {
 }
 
 // ===== Render =====
+// Número centrado de verdad: se mide la caja real de los dígitos con una fuente grande
+const mctx = document.createElement('canvas').getContext('2d'), numCache = {};
+const FONT = 'Outfit, -apple-system, system-ui, sans-serif';
+function numMetrics(t) {
+  if (numCache[t]) return numCache[t];
+  mctx.font = '400 100px ' + FONT;
+  const m = mctx.measureText(t);
+  return numCache[t] = { l: m.actualBoundingBoxLeft, r: m.actualBoundingBoxRight, a: mctx.measureText('0').actualBoundingBoxAscent };
+}
+function drawNum(n, cx, cy) {
+  const t = String(n), size = t.length >= 3 ? 0.38 : 0.5, k = size / 100, m = numMetrics(t);
+  ctx.font = '400 ' + size + 'px ' + FONT;
+  ctx.fillText(t, cx - (m.r - m.l) * k / 2, cy + m.a * k / 2);
+}
 const cv = $('cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, cell = 1, ox = 0, oy = 0, dpr = 1;
 function resize() {
@@ -203,7 +217,7 @@ function draw() {
   ctx.beginPath(); ctx.moveTo(-ox / cell, 0); ctx.lineTo((W - ox) / cell, 0);
   ctx.moveTo(-ox / cell, ROWS); ctx.lineTo((W - ox) / cell, ROWS); ctx.stroke();
   // bloques y pickups
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '300 0.52px -apple-system, system-ui, sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = '400 0.5px Outfit, -apple-system, system-ui, sans-serif';
   for (let r = 0; r <= ROWS; r++) for (let c = 0; c < COLS; c++) {
     const k = G.cells[r][c]; if (!k) continue;
     if (k.t === 'p') {
@@ -215,7 +229,7 @@ function draw() {
     ctx.globalAlpha = 0.25 + 0.75 * k.a;
     ctx.strokeStyle = '#e04a2a'; ctx.lineWidth = 0.085;
     const m = 0.085; ctx.strokeRect(c + m, r + m, 1 - 2 * m, 1 - 2 * m);
-    ctx.fillStyle = '#d0d0d0'; ctx.fillText(k.hp, c + .5, r + .53);
+    ctx.fillStyle = '#d6d6d6'; drawNum(k.hp, c + .5, r + .5);
     ctx.globalAlpha = 1;
   }
   // apuntado
@@ -241,7 +255,7 @@ function draw() {
   if (showLauncher) { ctx.beginPath(); ctx.arc(lx, ROWS - R, R, 0, 7); ctx.fill(); }
   // contador de bolas
   const cnt = state === 'shoot' ? G.queue : G.balls;
-  ctx.font = '400 0.3px -apple-system, system-ui, sans-serif'; ctx.fillStyle = '#d0d0d0';
+  ctx.font = '400 0.3px Outfit, -apple-system, system-ui, sans-serif'; ctx.fillStyle = '#d0d0d0';
   const left = lx > 0.9; ctx.textAlign = left ? 'right' : 'left';
   if (cnt > 0) ctx.fillText(cnt, lx + (left ? -0.26 : 0.26), ROWS - R - 0.02);
   if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash * 0.25})`; ctx.fillRect(-1, -1, COLS + 2, ROWS + 2); }
@@ -357,6 +371,7 @@ function armed(btn, label, fn) {
 // ===== Arranque =====
 window.addEventListener('resize', resize);
 resize(); updateSoundIcon(); show('menu');
+if (document.fonts) document.fonts.load('400 20px Outfit').then(() => { for (const k in numCache) delete numCache[k]; });
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;

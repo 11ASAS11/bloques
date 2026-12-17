@@ -1,7 +1,8 @@
+@font-face { font-family: 'Outfit'; src: url(fonts/outfit.woff2) format('woff2'); font-weight: 200 500; font-display: swap; }
 ﻿:root { --orange: #e04a2a; --dim: #8a8a8a; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  font-family: "Outfit", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   touch-action: none; overscroll-behavior: none; }
 #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #probe { position: fixed; padding-bottom: env(safe-area-inset-bottom); visibility: hidden; }
