@@ -18,7 +18,7 @@
 
 <div id="hud">
   <button id="btnSound" class="ico" aria-label="Sonido"></button>
-  <div id="score">0</div>
+  <div id="mid"><div id="score">0</div><div id="rival"></div></div>
   <button id="btnPause" class="ico" aria-label="Pausa">
     <svg viewBox="0 0 24 24"><rect x="5" y="3" width="5" height="18" rx="1.5"/><rect x="14" y="3" width="5" height="18" rx="1.5"/></svg>
   </button>
@@ -34,29 +34,55 @@
     <circle cx="48" cy="176" r="11" fill="#c8c8c8"/>
   </svg>
   <h1>REBOUND</h1>
+  <p id="menuMoney"></p>
   <p id="menuBest"></p>
   <button id="btnPlay" class="big">Jugar</button>
-  <button id="btnContinue" class="big alt" hidden>Continuar partida</button>
-  <button id="btnShopMenu" class="big alt">Mejoras <span id="menuCoins"></span></button>
-  <p id="ver">v11</p>
+  <button id="btnContinue" class="big alt" hidden>Continuar</button>
+  <button id="btnPractice" class="big alt">Práctica</button>
+  <button id="btnShopMenu" class="big alt">Mejoras</button>
+  <button id="btnSettings" class="big alt">Ajustes</button>
+  <p id="ver">v12</p>
+</section>
+
+<section id="tables" class="screen scroll" hidden>
+  <h2>Mesas</h2>
+  <div id="tablesMoney" class="stat gold"></div>
+  <p id="tablesRival" class="note"></p>
+  <div id="tablesList" class="list"></div>
+  <button id="btnTablesBack" class="big alt">Volver</button>
+</section>
+
+<section id="waiting" class="screen" hidden>
+  <h2>Esperando al rival…</h2>
+  <div class="stat"><span>Tus puntos</span><b id="wScore">0</b></div>
 </section>
 
 <section id="over" class="screen" hidden>
-  <h2>Fin de la partida</h2>
-  <div class="stat"><span>Puntos</span><b id="oScore">0</b></div>
+  <h2 id="oTitle">Fin de la partida</h2>
+  <div class="stat"><span>Tus puntos</span><b id="oScore">0</b></div>
+  <div class="stat" id="oRivalRow"><span>Rival</span><b id="oRival">0</b></div>
   <div class="stat"><span>Récord</span><b id="oBest">0</b></div>
-  <div class="stat gold"><span>Dinero ganado</span><b id="oEarn">+0</b></div>
-  <div class="stat"><span>Dinero total</span><b id="oCoins">0</b></div>
-  <button id="btnAgain" class="big">Jugar otra vez</button>
+  <div class="stat gold" id="oPrizeRow"><span id="oPrizeLab">Premio</span><b id="oPrize">0</b></div>
+  <div class="stat"><span>Dinero</span><b id="oMoney">0</b></div>
+  <button id="btnAgain" class="big">Otra vez</button>
+  <button id="btnOverTables" class="big alt">Mesas</button>
   <button id="btnShopOver" class="big alt">Mejoras</button>
+  <button id="btnOverMenu" class="big alt dim">Menú principal</button>
 </section>
 
-<section id="shop" class="screen" hidden>
+<section id="shop" class="screen scroll" hidden>
   <h2>Mejoras</h2>
   <div id="shopCoins" class="stat gold"></div>
-  <div id="shopList"></div>
+  <div id="shopList" class="list"></div>
   <button id="btnShopBack" class="big alt">Volver</button>
   <button id="btnReset" class="big alt dim">Reiniciar mejoras</button>
+</section>
+
+<section id="settings" class="screen scroll" hidden>
+  <h2>Ajustes</h2>
+  <div id="setList"></div>
+  <button id="btnSetBack" class="big alt">Volver</button>
+  <button id="btnResetAll" class="big alt dim">Reiniciar todo</button>
 </section>
 
 <section id="pause" class="screen" hidden>
