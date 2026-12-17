@@ -1,6 +1,6 @@
 'use strict';
 // ===== Config =====
-const COLS = 7, ROWS = 10;      // rejilla (unidades de mundo: 1 celda = 1)
+const COLS = 7, ROWS = 9;       // rejilla (unidades de mundo: 1 celda = 1)
 const R = 0.13, PR = 0.2;       // radio bola, radio pickup
 const BASE_SPEED = 13;          // celdas/seg
 const FIRE_GAP = 0.07;          // seg entre bolas
@@ -49,7 +49,7 @@ let aim = null;          // {ang} mientras apuntas
 let ff = false;          // acelerar
 let shopFrom = 'menu';
 
-const hpBase = r => r * (1 + r / 80);
+const hpBase = r => 0.55 * r * (1 + r / 100);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const emptyRow = () => new Array(COLS).fill(null);
@@ -60,17 +60,17 @@ function newGame() {
     lx: COLS / 2, nextLx: null, gain: 0, destroyed: 0, rescues: lvl('rescue'),
     queue: 0, fireT: 0, flying: [], turnT: 0, flash: 0,
   };
-  for (let i = 0; i < 2; i++) { shiftDown(); spawnRow(); }
+  for (let i = 0; i < 2; i++) { shiftDown(); spawnRow(true); }
 }
 
-function spawnRow() {
+function spawnRow(first) {
   const row = G.cells[0];
   const base = hpBase(G.round);
   let nb = 0;
   for (let c = 0; c < COLS; c++) {
-    if (Math.random() < 0.55) { row[c] = { t: 'b', hp: Math.max(1, Math.round(base * rnd(0.75, 1.45))) }; nb++; }
+    if (Math.random() < 0.45) { row[c] = { t: 'b', hp: Math.max(1, Math.round(base * rnd(0.75, 1.5))), a: first ? 1 : 0 }; nb++; }
   }
-  if (nb === 0) row[Math.floor(Math.random() * COLS)] = { t: 'b', hp: Math.max(1, Math.round(base)) };
+  if (nb === 0) row[Math.floor(Math.random() * COLS)] = { t: 'b', hp: Math.max(1, Math.round(base)), a: first ? 1 : 0 };
   const free = []; for (let c = 0; c < COLS; c++) if (!row[c]) free.push(c);
   if (!free.length) { const c = Math.floor(Math.random() * COLS); row[c] = null; free.push(c); }
   const place = () => { const i = Math.floor(Math.random() * free.length); row[free[i]] = { t: 'p' }; free.splice(i, 1); };
@@ -103,8 +103,9 @@ function endTurn() {
     if (overflowed()) return gameOver();
   }
   state = 'aim'; $('score').textContent = G.round - 1;
-  S.run = JSON.parse(JSON.stringify(G)); S.run.flying = []; save();
+  snap();
 }
+function snap() { S.run = JSON.parse(JSON.stringify(G)); S.run.flying = []; S.run.queue = 0; save(); }
 
 function gameOver() {
   state = 'over'; sfx.over();
@@ -198,57 +199,58 @@ function draw() {
   if (!G) return;
   ctx.save(); ctx.translate(ox, oy); ctx.scale(cell, cell);
   // líneas
-  ctx.strokeStyle = '#222'; ctx.lineWidth = 1 / cell;
+  ctx.strokeStyle = '#1c1c1c'; ctx.lineWidth = 1 / cell;
   ctx.beginPath(); ctx.moveTo(-ox / cell, 0); ctx.lineTo((W - ox) / cell, 0);
   ctx.moveTo(-ox / cell, ROWS); ctx.lineTo((W - ox) / cell, ROWS); ctx.stroke();
   // bloques y pickups
-  const base = hpBase(G.round);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 0.42px -apple-system, system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '300 0.46px -apple-system, system-ui, sans-serif';
   for (let r = 0; r <= ROWS; r++) for (let c = 0; c < COLS; c++) {
     const k = G.cells[r][c]; if (!k) continue;
     if (k.t === 'p') {
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.arc(c + .5, r + .5, PR, 0, 7); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(c + .5, r + .5, 0.06, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#c8c8c8'; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.arc(c + .5, r + .5, PR * 0.85, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#c8c8c8'; ctx.beginPath(); ctx.arc(c + .5, r + .5, 0.05, 0, 7); ctx.fill();
       continue;
     }
-    const ratio = clamp(k.hp / (base * 1.45), 0, 1), hue = 30 - 30 * ratio;
-    const col = `hsl(${hue},100%,52%)`;
-    ctx.fillStyle = `hsla(${hue},100%,52%,${0.08 + 0.4 * ratio})`;
-    ctx.strokeStyle = col; ctx.lineWidth = 0.06;
-    const m = 0.07; ctx.fillRect(c + m, r + m, 1 - 2 * m, 1 - 2 * m); ctx.strokeRect(c + m, r + m, 1 - 2 * m, 1 - 2 * m);
-    ctx.fillStyle = '#fff'; ctx.fillText(k.hp, c + .5, r + .53);
+    if (k.a < 1) k.a = Math.min(1, k.a + frameDt * 2.5);
+    ctx.globalAlpha = 0.25 + 0.75 * k.a;
+    ctx.strokeStyle = '#e04a2a'; ctx.lineWidth = 0.07;
+    const m = 0.075; ctx.strokeRect(c + m, r + m, 1 - 2 * m, 1 - 2 * m);
+    ctx.fillStyle = '#d0d0d0'; ctx.fillText(k.hp, c + .5, r + .53);
+    ctx.globalAlpha = 1;
   }
   // apuntado
   if (state === 'aim' && aim) {
-    let x = G.lx, y = ROWS - R, vx = Math.cos(aim.ang), vy = -Math.sin(aim.ang), acc = 0, len = 0;
-    ctx.fillStyle = 'rgba(255,255,255,.55)';
-    while (len < 16) {
-      x += vx * 0.05; y += vy * 0.05; len += 0.05; acc += 0.05;
+    let x = G.lx, y = ROWS - R, vx = Math.cos(aim.ang), vy = -Math.sin(aim.ang), len = 0;
+    ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.moveTo(x, y);
+    while (len < 3.2) {
+      x += vx * 0.05; y += vy * 0.05; len += 0.05;
       if (x < R || x > COLS - R) vx = -vx;
       if (y < R) vy = -vy;
       const cc = Math.floor(x), rr = Math.floor(y);
       if (rr >= 0 && rr <= ROWS && cc >= 0 && cc < COLS && G.cells[rr][cc] && G.cells[rr][cc].t === 'b') break;
-      if (acc >= 0.3) { acc = 0; ctx.beginPath(); ctx.arc(x, y, 0.04, 0, 7); ctx.fill(); }
+      ctx.lineTo(x, y);
     }
+    ctx.stroke();
   }
   // bolas
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = '#c8c8c8';
   if (state === 'shoot') for (const b of G.flying) { ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill(); }
   const showLauncher = state !== 'shoot' || G.queue > 0 || G.nextLx != null;
   const lx = state === 'shoot' && G.nextLx != null ? G.nextLx : G.lx;
   if (showLauncher) { ctx.beginPath(); ctx.arc(lx, ROWS - R, R, 0, 7); ctx.fill(); }
   // contador de bolas
   const cnt = state === 'shoot' ? G.queue : G.balls;
-  ctx.font = '500 0.3px -apple-system, system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'right';
-  if (cnt > 0) ctx.fillText(cnt, lx - 0.25, ROWS - R - 0.02);
+  ctx.font = '400 0.3px -apple-system, system-ui, sans-serif'; ctx.fillStyle = '#d0d0d0';
+  const left = lx > 0.9; ctx.textAlign = left ? 'right' : 'left';
+  if (cnt > 0) ctx.fillText(cnt, lx + (left ? -0.26 : 0.26), ROWS - R - 0.02);
   if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash * 0.25})`; ctx.fillRect(-1, -1, COLS + 2, ROWS + 2); }
   ctx.restore();
 }
 
 // ===== Bucle =====
-let last = performance.now(), acc = 0;
+let last = performance.now(), acc = 0, frameDt = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; frameDt = dt;
   if (G && G.flash > 0) G.flash = Math.max(0, G.flash - dt * 2);
   if (state === 'shoot') {
     acc += dt;
@@ -308,10 +310,10 @@ function renderShop() {
     el.appendChild(b); list.appendChild(el);
   }
 }
-function startNew() { unlockAudio(); newGame(); S.run = null; $('score').textContent = 0; state = 'aim'; hideAll(); }
+function startNew() { unlockAudio(); newGame(); snap(); $('score').textContent = 0; state = 'aim'; hideAll(); }
 $('btnPlay').onclick = startNew;
 $('btnAgain').onclick = startNew;
-$('btnContinue').onclick = () => { unlockAudio(); G = S.run; G.flying = []; G.queue = 0; S.run = null; $('score').textContent = G.round - 1; state = 'aim'; hideAll(); };
+$('btnContinue').onclick = () => { unlockAudio(); G = JSON.parse(JSON.stringify(S.run)); G.flying = []; G.queue = 0; $('score').textContent = G.round - 1; state = 'aim'; hideAll(); };
 $('btnShopMenu').onclick = () => { shopFrom = 'menu'; state = 'shop'; show('shop'); };
 $('btnShopOver').onclick = () => { shopFrom = 'over'; state = 'shop'; show('shop'); };
 $('btnShopBack').onclick = () => { state = shopFrom === 'over' ? 'over' : 'menu'; show(shopFrom === 'over' ? 'over' : 'menu'); };
@@ -319,16 +321,29 @@ $('btnPause').onclick = () => { if (state === 'aim' || state === 'shoot') { prev
 let prevState = 'aim';
 $('btnResume').onclick = () => { state = prevState; hideAll(); };
 $('btnQuit').onclick = () => {
-  // salir a mitad de turno: se pierde el turno actual, se conserva la partida guardada al inicio del turno
-  state = 'menu'; if (prevState === 'aim') { S.run = JSON.parse(JSON.stringify(G)); S.run.flying = []; save(); }
+  // se conserva la partida guardada al inicio del turno (S.run)
+  state = 'menu';
   $('ffhint').classList.remove('on'); G = null; show('menu');
 };
 function updateSoundIcon() {
+  $('btnSoundP').textContent = 'Sonido: ' + (S.sound ? 'sí' : 'no');
   $('btnSound').innerHTML = S.sound
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#8a8a8a"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#8a8a8a"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 }
-$('btnSound').onclick = () => { S.sound = !S.sound; save(); updateSoundIcon(); unlockAudio(); };
+function toggleSound() { S.sound = !S.sound; save(); updateSoundIcon(); unlockAudio(); }
+$('btnSound').onclick = toggleSound;
+$('btnSoundP').onclick = toggleSound;
+$('btnEnd').onclick = () => armed($('btnEnd'), 'Terminar partida', () => gameOver());
+$('btnReset').onclick = () => armed($('btnReset'), 'Reiniciar mejoras', () => {
+  S.up = {}; S.coins = 0; save(); renderShop(); beep(200, 0.3, 'sawtooth', 0.05);
+});
+// botón de dos toques: el primero pide confirmar
+function armed(btn, label, fn) {
+  if (btn.dataset.arm) { clearTimeout(+btn.dataset.arm); delete btn.dataset.arm; btn.classList.remove('arm'); btn.textContent = label; return fn(); }
+  btn.classList.add('arm'); btn.textContent = '¿Seguro? Toca otra vez';
+  btn.dataset.arm = setTimeout(() => { delete btn.dataset.arm; btn.classList.remove('arm'); btn.textContent = label; }, 4000);
+}
 
 // ===== Arranque =====
 window.addEventListener('resize', resize);

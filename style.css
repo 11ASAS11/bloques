@@ -1,4 +1,4 @@
-:root { --orange: #ff5a00; --dim: #8a8a8a; }
+﻿:root { --orange: #e04a2a; --dim: #8a8a8a; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
@@ -41,3 +41,10 @@ button.big:active { transform: scale(.97); }
 .up button { min-width: 84px; padding: 10px 8px; border-radius: 10px; border: 2px solid #ffc83d; background: transparent; color: #ffc83d; font-weight: 600; font-size: 15px; }
 .up button:disabled { border-color: #333; color: #555; }
 .up button:not(:disabled):active { background: #ffc83d; color: #000; }
+
+#logo { width: 150px; height: 150px; margin-bottom: 2px; }
+h1 { font-size: 38px; font-weight: 300; letter-spacing: .32em; margin: 0 0 4px .32em; color: #d0d0d0; }
+button.big.dim { border-color: #333; color: #777; font-weight: 500; font-size: 15px; padding: 12px; }
+button.big.dim.arm { border-color: #e04a2a; color: #e04a2a; }
+#score { font-weight: 200; color: #d0d0d0; }
+#menu { background: #000; }

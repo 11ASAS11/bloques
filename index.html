@@ -27,6 +27,12 @@
 <div id="probe"></div>
 
 <section id="menu" class="screen">
+  <svg id="logo" viewBox="0 0 200 200" aria-hidden="true">
+    <rect x="52" y="18" width="96" height="96" fill="none" stroke="#e04a2a" stroke-width="9"/>
+    <text x="100" y="82" text-anchor="middle" font-size="58" font-weight="300" fill="#d0d0d0" font-family="-apple-system,Helvetica,Arial,sans-serif">7</text>
+    <g fill="#8a8a8a"><circle cx="88" cy="132" r="2.6"/><circle cx="78" cy="148" r="2.6"/><circle cx="66" cy="162" r="2.6"/></g>
+    <circle cx="48" cy="176" r="11" fill="#c8c8c8"/>
+  </svg>
   <h1>BLOQUES</h1>
   <p id="menuBest"></p>
   <button id="btnPlay" class="big">Jugar</button>
@@ -49,12 +55,15 @@
   <div id="shopCoins" class="stat gold"></div>
   <div id="shopList"></div>
   <button id="btnShopBack" class="big alt">Volver</button>
+  <button id="btnReset" class="big alt dim">Reiniciar mejoras</button>
 </section>
 
 <section id="pause" class="screen" hidden>
   <h2>Pausa</h2>
   <button id="btnResume" class="big">Seguir</button>
-  <button id="btnQuit" class="big alt">Salir al menú</button>
+  <button id="btnSoundP" class="big alt"></button>
+  <button id="btnQuit" class="big alt">Menú principal</button>
+  <button id="btnEnd" class="big alt dim">Terminar partida</button>
 </section>
 
 <script src="game.js"></script>
